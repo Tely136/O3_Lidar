@@ -1,4 +1,7 @@
-function [pc_merge,p,r2] = an_pc_merge(an,pc,window_length,min_toggle,max_toggle)
+function [pc_merge,p,r2] = an_pc_merge(an,pc,window_length,min_toggle,max_toggle,cloud_mask)
+    if nargin < 6
+        cloud_mask = false(size(an));
+    end
     n_prof = size(an,2);
 
     p = NaN(n_prof,2);  % polynomial coefficients for each profile
@@ -10,11 +13,11 @@ function [pc_merge,p,r2] = an_pc_merge(an,pc,window_length,min_toggle,max_toggle
         an_tmp = an(:,i);
         pc_tmp = pc(:,i);
     
-        valid_mask = pc_tmp >= min_toggle & pc_tmp <= max_toggle & ~isnan(an_tmp) & ~isnan(pc_tmp);
+        valid_mask = pc_tmp >= min_toggle & pc_tmp <= max_toggle & ~isnan(an_tmp) & ~isnan(pc_tmp) & ~cloud_mask(:,i);
         valid_idx = find(valid_mask);
     
         n_valid = length(valid_idx);
-        n_run = n_valid - window_length + 1;
+        n_run = max(0,n_valid - window_length + 1);
     
         % perform fit over each window
         p_run = NaN(n_run,2);
