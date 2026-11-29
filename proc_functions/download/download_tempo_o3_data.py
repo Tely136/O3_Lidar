@@ -1,5 +1,4 @@
 import earthaccess
-# import os
 
 earthaccess.login(strategy="netrc")
 
@@ -13,5 +12,5 @@ results = earthaccess.search_data(
 
 print(results)
 
-files = earthaccess.download(results, "C:/Users/tely1/PhD/o3_processed_data/tempo/")
+files = earthaccess.download(results, "C:\\Users\\tely1\\PhD\\data\\tempo\\o3")
 print(f"Downloaded files: {files}")
