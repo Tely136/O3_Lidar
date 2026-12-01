@@ -19,27 +19,30 @@ function result = tempo_o3_colocate(files,params)
         temp_lon = temp_data.lon;
 
         [n_row,n_col] = size(temp_lat);
-        % n_level = size(temp_alt,1);
     
         distance_m = distance(params.lat,params.lon,temp_lat,temp_lon,wgs84Ellipsoid);
 
-        idx_valid = find(distance_m <= params.max_distance_m & temp_data.cld_frac <= params.max_cld_frac & temp_data.sza <= params.max_sza & temp_data.vza <= params.max_vza);
+        distance_valid = distance_m <= params.max_distance_m;
+        cld_frac_valid = temp_data.cld_frac <= params.max_cld_frac;
+        sza_valid = temp_data.sza <= params.max_sza;
+        vza_valid = temp_data.vza <= params.max_vza;
+
+        idx_valid = find(distance_valid & cld_frac_valid & sza_valid & vza_valid);
         
         if isempty(idx_valid)
-            % warning("no valid profiles for %s", files(i))
+            % fprintf("no valid profiles for %s\n", files(i))
             continue
         end
 
         [~,temp_idx_closest] = min(distance_m(idx_valid),[],"all");
         idx_closest = idx_valid(temp_idx_closest);
 
-        % [rows_valid,cols_valid] = ind2sub([n_row,n_col],idx_valid);
         [row_closest,col_closest] = ind2sub([n_row,n_col],idx_closest);
 
-        result.o3_prof(:,i) = temp_o3_prof(:,row_closest,col_closest);
-        result.alt(:,i) = temp_alt(:,row_closest,col_closest);
+        result.o3_prof(:,i)      = temp_o3_prof(:,row_closest,col_closest);
+        result.alt(:,i)          = temp_alt(:,row_closest,col_closest);
         result.alt_bounds(:,:,i) = temp_alt_bounds(:,:,row_closest,col_closest)';
-        result.time(i) = datetime(temp_data.time(col_closest),'ConvertFrom','epochtime','Epoch','1980-01-06','TimeZone','UTC');
+        result.time(i)           = datetime(temp_data.time(col_closest),'ConvertFrom','epochtime','Epoch','1980-01-06','TimeZone','UTC');
     end
 
     nan_cols = all(isnan(result.o3_prof),1);
