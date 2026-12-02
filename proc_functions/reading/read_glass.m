@@ -1,16 +1,19 @@
-function ds = read_glass(file)
-    time = hdfread(file,"DATETIME");
+function ds = read_glass(file,matchup_only)
     time_start = hdfread(file,"DATETIME.START");
     time_stop = hdfread(file,"DATETIME.STOP");
     
-    ds.time = mj2k(time);
     ds.time_start = mj2k(time_start);
     ds.time_stop = mj2k(time_stop);
     
     ds.alt = double(hdfread(file,"ALTITUDE"));
-    ds.alt_inst = hdfread(file,"ALTITUDE.INSTRUMENT");
     
     ds.NO3     = hdfread(file,"O3.NUMBER.DENSITY_ABSORPTION.DIFFERENTIAL");
+    if nargin > 1 && matchup_only
+        return
+    end
+
+    ds.time = mj2k(hdfread(file,"DATETIME"));
+    ds.alt_inst = hdfread(file,"ALTITUDE.INSTRUMENT");
     ds.u_NO3_R = hdfread(file,"O3.NUMBER.DENSITY_ABSORPTION.DIFFERENTIAL_UNCERTAINTY.RANDOM.STANDARD");
     ds.u_NO3_S = hdfread(file,"O3.NUMBER.DENSITY_ABSORPTION.DIFFERENTIAL_UNCERTAINTY.SYSTEMATIC.STANDARD");
     ds.u_NO3_C = hdfread(file,"O3.NUMBER.DENSITY_ABSORPTION.DIFFERENTIAL_UNCERTAINTY.COMBINED.STANDARD");

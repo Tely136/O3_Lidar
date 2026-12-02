@@ -24,6 +24,10 @@ colocate_params.max_distance_m = max_distance_m;
 colocate_params.max_sza = max_sza;
 colocate_params.max_vza = max_vza;
 colocate_params.max_cld_frac = max_cld_frac;
+colocate_params.max_fit_rms = 3;
+colocate_params.max_avg_residuals = 0.3;
+colocate_params.min_exit_status = 1;
+colocate_params.max_exit_status = 99;
 %%
 %[text] load ccny
 idx = find(contains(string({ccny_data_dir.name}), string(date)));
@@ -38,7 +42,12 @@ idx = find(contains(string({tempo_data_dir.name}), string(date)));
 tempo_files = fullfile(string({tempo_data_dir(idx).folder}), string({tempo_data_dir(idx).name}));
 
 % TODO: cache the co-location data
-tempo_data = tempo_o3_colocate(tempo_files,colocate_params);
+if isempty(tempo_files)
+    disp("No TEMPO files found for the selected date.")
+    return
+end
+tempo_data = arrayfun(@(i) tempo_o3_colocate(tempo_files(i),colocate_params),1:numel(tempo_files));
+tempo_data = struct('o3_prof',[tempo_data.o3_prof],'alt',[tempo_data.alt],'alt_bounds',cat(3,tempo_data.alt_bounds),'time',[tempo_data.time]);
 %%
 %[text] find closest ccny and glass profiles to tempo
 tempo_times = tempo_data.time;
@@ -46,7 +55,12 @@ ccny_times = ccny_data.times_avg';
 glass_times = glass_data.time;
 
 n_prof_tempo = length(tempo_times);
+if n_prof_tempo == 0
+    disp("No TEMPO profiles passed the colocation filters.")
+    return
+end
 prof_id = 4; %[control:slider:768a]{"position":[11,12]}
+prof_id = min(prof_id,n_prof_tempo);
 
 O3_tempo = tempo_data.o3_prof(:,prof_id);
 alt_tempo = tempo_data.alt(:,prof_id);
