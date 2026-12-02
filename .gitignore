@@ -1,2 +1,4 @@
 sample_result
 *.asv
+
+comparison/output/**

@@ -1,7 +1,7 @@
 clc; clearvars;
 %%
-comparison_dir = fileparts(mfilename("fullpath"));
-root_dir = fileparts(comparison_dir);
+root_dir = "C:\Users\tely1\PhD\O3_Lidar";
+comparison_dir = fullfile(root_dir,"comparison");
 addpath(genpath(fullfile(root_dir, "proc_functions")));
 
 data_dir = "D:\data"; %[control:filebrowser:9b60]{"position":[12,21]}
@@ -36,9 +36,9 @@ if isfile(cache_file)
     cached = load(cache_file);
 end
 
-if isfield(cached, "cache_key") && isequal(cached.cache_key, cache_key) %[output:group:244025f0]
+if isfield(cached, "cache_key") && isequal(cached.cache_key, cache_key) %[output:group:5154698c]
     tempo_lidar_table = cached.tempo_lidar_table;
-    fprintf("Using %d cached TEMPO-Lidar pairs.\n", height(tempo_lidar_table)) %[output:8c1f2657]
+    fprintf("Using %d cached TEMPO-Lidar pairs.\n", height(tempo_lidar_table)) %[output:4d457ff9]
 else
     tempo_lidar_table = match_tempo_files(tempo_data_dir, glass_data_dir, colocate_params);
     if ~isempty(tempo_lidar_table)
@@ -48,7 +48,7 @@ else
     temp_cache_file = tempname(comparison_dir) + ".mat";
     save(temp_cache_file, "cache_key", "tempo_lidar_table");
     movefile(temp_cache_file, cache_file, "f");
-end %[output:group:244025f0]
+end %[output:group:5154698c]
 if isempty(tempo_lidar_table)
     disp("No TEMPO-Lidar pairs found.")
     return
@@ -67,8 +67,6 @@ end
 for i = 1:n_months
     current_month = all_months(i);
 
-    figname = sprintf("tempo_lidar_comparison_ccny_%02i_%i.png",month(current_month),year(current_month));
-
     rows = tempo_lidar_table.time >= current_month & tempo_lidar_table.time < current_month + calmonths(1);
     temp_table = tempo_lidar_table(rows,:);
 
@@ -80,41 +78,99 @@ for i = 1:n_months
     glass_data = cell2mat(temp_table.glass_data);
 
     n = size(temp_table,1);
-    tempo_o3 = NaN(24,n);
-    tempo_o3_apriori = NaN(24,n);
 
+    tempo_o3 = NaN(24,n);
+   tempo_o3_apriori = NaN(24,n);
     tempo_alt = NaN(24,n);
     tempo_alt_bounds = NaN(24,2,n);
 
+   glass_o3 = NaN(24,n);
+   glass_o3_ak = NaN(24,n);
+
     for j = 1:size(temp_table,1)
+       tempo_data_temp = tempo_data(j);
+       glass_data_temp = glass_data(j);
+    
+       tempo_o3(:,j) = tempo_data_temp.o3_prof;
+       tempo_o3_apriori(:,j) = tempo_data_temp.o3_prof_apriori;
+       tempo_alt(:,j) = tempo_data_temp.alt;
+       tempo_alt_bounds(:,:,j) = tempo_data_temp.alt_bounds;
+    
+       glass_no3 = glass_data_temp.o3_prof;
+       glass_no3(glass_no3<=0) = NaN;
 
+       glass_o3_du = convert_du(glass_no3, glass_data_temp.alt, tempo_alt_bounds(:,:,j) .* 1e3);
+       glass_o3_du(glass_o3_du<=0) = NaN;
+       glass_o3(:,j) = glass_o3_du;
 
-    % 
-    % tempo_o3 = [tempo_data.o3_prof];
-    % tempo_o3_apriori = [tempo_data.o3_prof_apriori];
-    % 
-    % tempo_alt = [tempo_data.alt];
-    % tempo_alt_bounds = [tempo_data.alt_bounds];
+       valid = isfinite(glass_o3_du);
+       delta = glass_o3_du - tempo_o3_apriori(:,j);
+       delta(~valid) = 0;
+
+       glass_o3_ak(:,j) = tempo_o3_apriori(:,j) + tempo_data_temp.o3_avg_kernel' * delta;
+       glass_o3_ak(~valid,j) = NaN;
     end
+    
+    % glass_o3_vec = glass_o3(:);
 
-%     [p,s] = polyfit(g(:,1),g(:,2),1);
-%     a = sprintf("slope = %.3f\nintercept = %.3f\nR^2 = %.3f", p(1),p(2),s.rsquared);
-% 
-%     f = figure('Visible','off');
-%     scatter(g(:,1),g(:,2), 25, g(:,3))
-%     hold on
-%     plot(g(:,1), g(:,1).*p(1) + p(2), 'LineWidth', 2)
-%     hold off
-%     c = colorbar;
-%     grid on
-%     annotation('textbox',[.13 .7 .22 .2], 'String',a, 'FitBoxToText','on')
-%     title(sprintf("TEMPO-Lidar Partial Ozone Column Comparison %02i-%i", month(current_month), year(current_month)))
-%     xlabel('TEMPO Partial Ozone Column (DU)')
-%     ylabel('Lidar Partial Ozone Column (DU)')
-%     c.Label.String = "Altitude (km)";
-% 
-%     saveas(f, fullfile(fig_dir,figname));
-%     close(f)
+    tempo_o3_vec = tempo_o3(:);
+    glass_o3_vec = glass_o3_ak(:);
+
+    valid = isfinite(glass_o3_vec) & isfinite(tempo_o3_vec);
+
+    glass_o3_vec = glass_o3_vec(valid);
+    tempo_o3_vec = tempo_o3_vec(valid);
+
+    test_vals = linspace(0,max(glass_o3_vec),2);
+
+    [p,s] = polyfit(glass_o3_vec, tempo_o3_vec, 1);
+    annotation_str = sprintf("slope = %.3f\nintercept = %.3f\nR^2 = %.3f", p(1),p(2),s.rsquared);
+    monthly_figname = sprintf("tempo_lidar_comparison_ccny_%02i_%i.png",month(current_month),year(current_month));
+
+    f = figure('Visible','off');
+    hold on
+    plot(test_vals, test_vals .* p(1) + p(2), 'r', 'DisplayName','Regression line')
+    plot(test_vals,test_vals, 'k--', 'DisplayName','1:1 line')
+    sc = scatter(glass_o3_vec,tempo_o3_vec, 40, tempo_alt(valid));
+    colormap('jet')
+    hold off
+    c = colorbar;
+    c.Limits = [0 10];
+    grid on
+    annotation('textbox',[.13 .7 .22 .2], 'String',annotation_str, 'FitBoxToText','on')
+    title(sprintf("TEMPO-Lidar Partial Ozone Column Comparison %02i-%i", month(current_month), year(current_month)))
+    xlabel('Lidar Partial Ozone Column (DU)')
+    ylabel('TEMPO Partial Ozone Column (DU)')
+    c.Label.String = "Altitude (km)";
+    legend('Location','southeast')
+
+    sc.Annotation.LegendInformation.IconDisplayStyle = "off";
+
+    exportgraphics(f, fullfile(fig_dir,monthly_figname), "Resolution",300);
+    close(f)
+
+    % for j = 1:n
+    %     profile_figname = sprintf("tempo_lidar_comparison_ccny_%s.png",datetime(tempo_data(j).time,"Format","uuuuMMdd'T'HHmmss"));
+    % 
+    %     f = figure('Visible','off');
+    %     plot(glass_o3_ak(:,j), tempo_alt(:,j),'-o','DisplayName','Lidar', 'LineWidth', 2)
+    %     hold on
+    %     plot(tempo_o3(:,j), tempo_alt(:,j),'-o','DisplayName','TEMPO', 'LineWidth', 2)
+    %     hold off
+    % 
+    %     grid on
+    %     title(sprintf("TEMPO-Lidar Ozone Profile Comparison %s", datetime(tempo_data(j).time,"Format","dd-MMM-uuuu HH:mm:ss")))
+    %     xlabel('Partial Ozone Column (DU)')
+    %     ylabel('Altitude (km)')
+    %     legend('Location','northeast')
+    % 
+    %     ylim([0 10])
+    % 
+    %     exportgraphics(f, fullfile(fig_dir,"profiles",profile_figname), "Resolution", 300);
+    %     close(f)
+    % end
+
+    % break;
 end
 %%
 function matches = match_tempo_files(files, glass_files, params)
@@ -173,16 +229,15 @@ function row = match_tempo_file(file, glass_files, glass_days, glass_cache, para
             glass_cache(glass_path) = read_glass(glass_path,true);
         end
 
-        glass_data = glass_cache(glass_path);
-        glass_idx = find(glass_data.time_start < tempo_data.time & glass_data.time_stop > tempo_data.time, 1);
+        glass_data_temp = glass_cache(glass_path);
+        glass_idx = find(glass_data_temp.time_start < tempo_data.time & glass_data_temp.time_stop > tempo_data.time, 1);
 
         if isempty(glass_idx)
             continue
         end
 
-        % glass_NO3 = glass_data.NO3(glass_idx,:)';
-        % glass_NO3(glass_NO3 < 0) = NaN;
-        % glass_du = convert_du(glass_NO3, glass_data.alt, tempo_data.alt_bounds .* 1e3);
+        glass_data.o3_prof = glass_data_temp.NO3(glass_idx,:)';
+        glass_data.alt = glass_data_temp.alt';
 
         row = table(tempo_data.time, {tempo_data}, {glass_data}, 'VariableNames', {'time','tempo_data','glass_data'});
         return
@@ -238,6 +293,6 @@ end
 %[control:editfield:15d5]
 %   data: {"defaultValue":0,"label":"distance_threshold","run":"Nothing","valueType":"Double"}
 %---
-%[output:8c1f2657]
+%[output:4d457ff9]
 %   data: {"dataType":"text","outputData":{"text":"Using 216 cached TEMPO-Lidar pairs.\n","truncated":false}}
 %---
