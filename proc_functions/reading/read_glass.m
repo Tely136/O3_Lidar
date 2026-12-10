@@ -1,4 +1,4 @@
-function ds = read_glass(file,matchup_only)
+function ds = read_glass(file)
     time_start = hdfread(file,"DATETIME.START");
     time_stop = hdfread(file,"DATETIME.STOP");
     
@@ -8,9 +8,6 @@ function ds = read_glass(file,matchup_only)
     ds.alt = double(hdfread(file,"ALTITUDE"));
     
     ds.NO3     = hdfread(file,"O3.NUMBER.DENSITY_ABSORPTION.DIFFERENTIAL");
-    if nargin > 1 && matchup_only
-        return
-    end
 
     ds.time = mj2k(hdfread(file,"DATETIME"));
     ds.alt_inst = hdfread(file,"ALTITUDE.INSTRUMENT");

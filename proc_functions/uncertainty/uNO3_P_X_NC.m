@@ -1,10 +1,6 @@
-function u = uNO3_P_X_NC(Pon,Poff,u_Pon_X,u_Poff_X,dsigma,dz,cp,verticalCorrelation)
+function u = uNO3_P_X_NC(Pon,Poff,u_on,u_off,dsigma,dz,cp,verticalCorrelation)
     % Eq. 32 ('none') or Eqs. 36/43 ('full'); independent ON/OFF channels.
-    % dsigma is single-path; literal correlated sums may be negative.
 
-
-    % TODO: what is this
-    [Pon,Poff,u_on,u_off,dsigma] = uncertainty_inputs(Pon,Poff,u_Pon_X,u_Poff_X,dsigma);
     u = NaN(size(Pon));
 
     for profile = 1:size(Pon,2)
@@ -18,7 +14,7 @@ function u = uNO3_P_X_NC(Pon,Poff,u_Pon_X,u_Poff_X,dsigma,dz,cp,verticalCorrelat
             end
 
             bins = k - half_width:k + half_width;
-            on = Pon(bins,profile);
+            on  = Pon(bins,profile);
             off = Poff(bins,profile);
             uncertainty_on = u_on(bins,profile);
             uncertainty_off = u_off(bins,profile);

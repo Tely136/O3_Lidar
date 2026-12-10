@@ -8,7 +8,7 @@ function out = process(input_path,output_path)
     % TODO: move parameters into config file
     data_format = "bin";
     prefix = "ol";
-    n_avg = 30;
+    n_avg = 10;
     fd = 270;                           % inverse dead time (MHz)
     tau_d = 1 / (fd * 1e6);             % dead-time in seconds
 
@@ -21,7 +21,7 @@ function out = process(input_path,output_path)
     % Relative standard uncertainties
     u_sigma_o3_rel = 0.02;
     u_sigma_m_rel = 0.02;
-    uTau_rel = 0.10;                    % provisional standard uncertainty until calibrated
+    uTau_rel = 0.05;                    % provisional standard uncertainty until calibrated
 
     uTau = uTau_rel * tau_d;
 
@@ -48,50 +48,49 @@ function out = process(input_path,output_path)
 
     n_prof_avg = floor(n_prof / n_avg);
 
-    % Alt vector
-    z = (1:n_bins) .* dz;
+    % Alt
+    z = (1:n_bins)' .* dz;
     z_km = z.*1e-3;
+
+    z_grid = repmat(z,1,n_prof_avg);
 
     % change below comment
     % Sum raw files, correct dead time, then fit the accumulated background.
     [an_bin_sum, pc_P_sum, times_avg, ids_avg, an_B_sum, pc_B_sum, pc_uB, pc_rb, pc_R_sum, n_shots_total] = preprocess(an_R,pc_R,times,dz,n_avg,n_shots,fd);
     an_bin_bg = an_bin_sum - an_B_sum;
-    pc_P_bg = pc_P_sum - pc_B_sum;
+    pc_P_bg   = pc_P_sum   - pc_B_sum;
 
     an_bin_bg(an_bin_bg <= 0) = NaN;
     pc_P_bg(pc_P_bg <= 0) = NaN;
 
     % Convert binary analog signal and background to mV
-    an_mV_avg = scale_binary_analog(an_bin_bg,0,16,n_shots_total); % TODO loop over devices and scale each one according to config values
+    an_mV_avg    = scale_binary_analog(an_bin_bg,0,16,n_shots_total); % TODO loop over devices and scale each one according to config values
     an_mV_bg_avg = scale_binary_analog(an_B_sum,0,16,n_shots_total);
 
     % Convert binary photon counting signal and background MHz
-    pc_p_avg = scale_binary_pc(pc_P_bg,dz,n_shots_total);
+    pc_p_avg    = scale_binary_pc(pc_P_bg,dz,n_shots_total);
     pc_p_bg_avg = scale_binary_pc(pc_B_sum,dz,n_shots_total);
 
-    % Grid
-    z_grid = repmat((1:n_bins)',1,n_prof_avg) .* dz;
-
     % Extract analog signal and background per TR
-    an_on_fr = an_mV_avg(:,:,on_fr_id);
+    an_on_fr  = an_mV_avg(:,:,on_fr_id);
     an_off_fr = an_mV_avg(:,:,off_fr_id);
-    an_on_nr = an_mV_avg(:,:,on_nr_id);
+    an_on_nr  = an_mV_avg(:,:,on_nr_id);
     an_off_nr = an_mV_avg(:,:,off_nr_id);
 
-    an_on_fr_bg = an_mV_bg_avg(:,:,on_fr_id);
+    an_on_fr_bg  = an_mV_bg_avg(:,:,on_fr_id);
     an_off_fr_bg = an_mV_bg_avg(:,:,off_fr_id);
-    an_on_nr_bg = an_mV_bg_avg(:,:,on_nr_id);
+    an_on_nr_bg  = an_mV_bg_avg(:,:,on_nr_id);
     an_off_nr_bg = an_mV_bg_avg(:,:,off_nr_id);
 
     % Extract photon counting signal and background per TR
-    pc_on_fr = pc_p_avg(:,:,on_fr_id);
+    pc_on_fr  = pc_p_avg(:,:,on_fr_id);
     pc_off_fr = pc_p_avg(:,:,off_fr_id);
-    pc_on_nr = pc_p_avg(:,:,on_nr_id);
+    pc_on_nr  = pc_p_avg(:,:,on_nr_id);
     pc_off_nr = pc_p_avg(:,:,off_nr_id);
 
-    pc_on_fr_bg = pc_p_bg_avg(:,:,on_fr_id);
+    pc_on_fr_bg  = pc_p_bg_avg(:,:,on_fr_id);
     pc_off_fr_bg = pc_p_bg_avg(:,:,off_fr_id);
-    pc_on_nr_bg = pc_p_bg_avg(:,:,on_nr_id);
+    pc_on_nr_bg  = pc_p_bg_avg(:,:,on_nr_id);
     pc_off_nr_bg = pc_p_bg_avg(:,:,off_nr_id);
     
     % Merge analog and photon counting signals for far range channels
@@ -113,7 +112,7 @@ function out = process(input_path,output_path)
 
     %% O3 Processing
     % On and off wavelengths
-    lam_on = 287.2 * 1e-9; % m
+    lam_on  = 287.2 * 1e-9; % m
     lam_off = 299.1 * 1e-9; % m
 
     % FR and NR filter widths
@@ -141,8 +140,8 @@ function out = process(input_path,output_path)
 
     sigma_o3_on_t = NaN(n_bins,n_prof_avg);
     sigma_o3_off_t = NaN(n_bins,n_prof_avg);
-    for i=1:n_prof_avg
-        sigma_o3_on_t(:,i) = fillmissing(interp1(BDM_t, sigma_o3_on, Ta(:,i)), "nearest");
+    for i = 1:n_prof_avg
+        sigma_o3_on_t(:,i)  = fillmissing(interp1(BDM_t, sigma_o3_on, Ta(:,i)), "nearest");
         sigma_o3_off_t(:,i) = fillmissing(interp1(BDM_t, sigma_o3_off, Ta(:,i)), "nearest");
     end
 
@@ -188,17 +187,17 @@ function out = process(input_path,output_path)
     q_o3_mg_merged = (N_o3_mg_merged ./ Na) * 1e9;
 
     % Photon-count uncertainty budget
-    uncertainty_options.dz = dz;                                % bin spacing
-    uncertainty_options.L = n_shots_total;                      % number of total laser shots per profile
-    uncertainty_options.uTau = uTau;                            % dead-time uncertainty
-    uncertainty_options.dsigma = dsigma_o3;                     % differential ozone cross-section
+    uncertainty_options.dz                  = dz;               % bin spacing
+    uncertainty_options.L                   = n_shots_total;    % number of total laser shots per profile
+    uncertainty_options.uTau                = uTau;             % dead-time uncertainty
+    uncertainty_options.dsigma              = dsigma_o3;        % differential ozone cross-section
     uncertainty_options.channel_correlation = 'independent';    % correlation between on-off channels ('independent' or 'full')
-    uncertainty_options.sigma_o3_on = sigma_o3_on_t;            % ozone cross absorption section at lam_on
-    uncertainty_options.sigma_o3_off = sigma_o3_off_t;          % ozone absorption cross section at lam_off
-    uncertainty_options.sigma_m_on = sigma_m_on;                % molecular extinction cross section at lam_on
-    uncertainty_options.sigma_m_off = sigma_m_off;              % molecular extinction cross section at lam_off
-    uncertainty_options.u_sigma_o3_rel = u_sigma_o3_rel;        % percent uncertainty in ozone absorption cross section
-    uncertainty_options.u_sigma_m_rel = u_sigma_m_rel;          % percent uncertainty in molecular extinction cross section
+    uncertainty_options.sigma_o3_on         = sigma_o3_on_t;    % ozone cross absorption section at lam_on
+    uncertainty_options.sigma_o3_off        = sigma_o3_off_t;   % ozone absorption cross section at lam_off
+    uncertainty_options.sigma_m_on          = sigma_m_on;       % molecular extinction cross section at lam_on
+    uncertainty_options.sigma_m_off         = sigma_m_off;      % molecular extinction cross section at lam_off
+    uncertainty_options.u_sigma_o3_rel      = u_sigma_o3_rel;   % percent uncertainty in ozone absorption cross section
+    uncertainty_options.u_sigma_m_rel       = u_sigma_m_rel;    % percent uncertainty in molecular extinction cross section
 
     % Calculate uncertainty in ozone number density for FR
     uncertainty_options.C = C_fr;
@@ -308,7 +307,8 @@ function out = process(input_path,output_path)
     out.r2_off_nr = r2_off_nr;
 
     % Altitude, raw time, averaged time
-    out.z_vec = z;
+    out.z = z;
+    out.z_grid = z_grid;
     out.times = times;
     out.times_avg = times_avg;
 
@@ -324,30 +324,34 @@ function out = process(input_path,output_path)
     out.C_fr = C_fr;
     out.C_nr = C_nr;
 
+    % Resolution
+    out.resolution_fwhm_fr = resolution_IR(C_fr,3.75);
+    out.resolution_fwhm_nr = resolution_IR(C_nr,3.75);
+
     % Air number density and temperature
     out.Na = Na;
     out.Ta = Ta;
 
     % Ozone extinction cross section
-    out.sigma_o3_on = sigma_o3_on_t;
+    out.sigma_o3_on  = sigma_o3_on_t;
     out.sigma_o3_off = sigma_o3_off_t;
-    out.dsigma_o3 = dsigma_o3;
-    out.sigma_m_on = sigma_m_on;
-    out.sigma_m_off = sigma_m_off;
-    out.dsigma_m = dsigma_m;
+    out.dsigma_o3    = dsigma_o3;
+    out.sigma_m_on   = sigma_m_on;
+    out.sigma_m_off  = sigma_m_off;
+    out.dsigma_m     = dsigma_m;
 
     % Uncertainty from photon-counting signals
-    out.uNO3_fr = uNO3_fr;                                  % FR uncertainty in ozone number density
-    out.uNO3_nr = uNO3_nr;                                  % NR uncertainty in ozone number density
+    out.uNO3_fr        = uNO3_fr;                           % FR uncertainty in ozone number density
+    out.uNO3_nr        = uNO3_nr;                           % NR uncertainty in ozone number density
     out.uNO3_pc_merged = uNO3_pc_merged;                    % FR-NR merged uncertainty in ozone number density
 
-    out.uqO3_fr = uqO3_fr;                                  % FR uncertainty in ozone mixing ratio
-    out.uqO3_nr = uqO3_nr;                                  % NR uncertainty in ozone mixing ratio
+    out.uqO3_fr        = uqO3_fr;                           % FR uncertainty in ozone mixing ratio
+    out.uqO3_nr        = uqO3_nr;                           % NR uncertainty in ozone mixing ratio
     out.uqO3_pc_merged = uqO3_pc_merged;                    % FR-NR merged uncertainty in ozone mixing ratio
 
-    out.pc_uncertainty_fr = pc_uncertainty_fr;              % ?
-    out.pc_uncertainty_nr = pc_uncertainty_nr;              % ?
-    out.pc_uncertainty_merged = pc_uncertainty_merged;      % ?
+    out.pc_uncertainty_fr     = pc_uncertainty_fr;          % FR Uncertainty components
+    out.pc_uncertainty_nr     = pc_uncertainty_nr;          % NR Uncertainty components
+    out.pc_uncertainty_merged = pc_uncertainty_merged;      % FR-NR Uncertainty components
 
     save(output_path, '-struct', 'out')
 end

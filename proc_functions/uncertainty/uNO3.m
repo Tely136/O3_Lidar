@@ -29,27 +29,27 @@ function [uNO3_total,components] = uNO3(R,P,N,Na,uB,rb,id_on,id_off,options)
     % id_off = options.id_off;
     L = options.L;
 
-    P_on =  P(:,:,id_on);
+    P_on  = P(:,:,id_on);
     P_off = P(:,:,id_off);
-    R_on =  R(:,:,id_on);
+    R_on  = R(:,:,id_on);
     R_off = R(:,:,id_off);
 
-    uB_on = uB(:,:,id_on);
+    uB_on  = uB(:,:,id_on);
     uB_off = uB(:,:,id_off);
 
-    rb_on = rb(:,id_on);
+    rb_on  = rb(:,id_on);
     rb_off = rb(:,id_off);
 
     % Uncertainty in photon counts due to detection noise
-    uP_DET_on =  uP_DET(P_on,  R_on);
+    uP_DET_on  = uP_DET(P_on,  R_on);
     uP_DET_off = uP_DET(P_off, R_off);
 
     % Uncertainty in photon counts due to saturation/dead-time correction
-    uP_SAT_on =  uP_SAT(P_on,  options.dz, L, uTau(1));
+    uP_SAT_on  = uP_SAT(P_on,  options.dz, L, uTau(1));
     uP_SAT_off = uP_SAT(P_off, options.dz, L, uTau(2));
 
     % Uncertainty in photon counts due to background correction
-    uP_BKG_on =  uP_BKG(uB_on(2,:),  uB_on(1,:),  rb_on',  z);
+    uP_BKG_on  = uP_BKG(uB_on(2,:),  uB_on(1,:),  rb_on',  z);
     uP_BKG_off = uP_BKG(uB_off(2,:), uB_off(1,:), rb_off', z);
 
     % Uncertainty in ozone number density due to detection noise

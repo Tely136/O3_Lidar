@@ -7,13 +7,14 @@ addpath(genpath(fullfile(root_dir, "O3_Lidar\")));
 % Signal Analysis and Modeling Functions
 addpath(genpath(fullfile(root_dir, "signal_analysis\")));
 %%
+data_folder = "C:\Users\tely1\PhD\data"; %[control:filebrowser:50d9]{"position":[15,40]}
 overwrite   = true; %[control:checkbox:9a06]{"position":[15,19]}
-process_all = true; %[control:checkbox:6890]{"position":[15,19]}
-start_day       = datetime(datetime("2026-01-01", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:8a9f]{"position":[28,79]}
-end_day         = datetime(datetime("2026-12-31", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:4f06]{"position":[28,79]}
-data_path       = fullfile(root_dir, "lidar_signals/ccny/");
-result_path     = fullfile(root_dir, "o3_processed_data/ccny/");
-log_path        = fullfile(root_dir, "o3_processed_data/ccny/");
+process_all = false; %[control:checkbox:6890]{"position":[15,20]}
+start_day       = datetime(datetime("2024-10-31", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:8a9f]{"position":[28,79]}
+end_day         = datetime(datetime("2024-10-31", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:4f06]{"position":[28,79]}
+data_path       = fullfile(data_folder, "te_dial/signals/");
+result_path     = fullfile(data_folder, "te_dial/o3/");
+log_path        = result_path;
 
 log_file        = fullfile(log_path, "o3_process.log");
 
@@ -61,12 +62,13 @@ for i = 1:size(folders, 1)
 
             fid = fopen(log_file, "a");
             if fid ~= -1
-                fprintf(fid, "%s | %s | %s | %s\n", char(datetime("now", "Format", "yyyy-MM-dd HH:mm:ss")), tmp_folder, "FAILED", ME.message);
+                fprintf(fid, "%s | %s | %s | %s\n", char(datetime("now", "Format", "yyyy-MM-dd HH:mm:ss")), tmp_folder, "failed", ME.message);
                 fclose(fid);
             end
         end
     end
 end
+% restore the filter gen function from git and produce wider filters to match the glass vertical resolution 
 %%
 plt = "mg"; %[control:dropdown:11a3]{"position":[7,11]}
 switch plt
@@ -85,18 +87,19 @@ switch plt
 end
 
 times_avg = out.times_avg;
-z_km_vec = out.z_vec.*1e-3;
+z_km = out.z.*1e-3;
 
-ND_plot(times_avg,z_km_vec,q_nr_plt,[0 120],[0 5],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio NR",12)
-ND_plot(times_avg,z_km_vec,q_fr_plt,[0 120],[0 10],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio FR",12)
-ND_plot(times_avg,z_km_vec,q_merge_plt,[0 120],[0 10],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio FR-NR Merge",12)
+ND_plot(times_avg,z_km,q_nr_plt,[0 120],[0 5],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio NR",12)
+ND_plot(times_avg,z_km,q_fr_plt,[0 120],[0 10],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio FR",12)
+ND_plot(times_avg,z_km,q_merge_plt,[0 120],[0 10],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio FR-NR Merge",12)
+%%
 %%\ Uncertainty profiles
 n_profiles = length(out.times_avg);
 profile_id = 1; %[control:slider:a903]{"position":[14,15]}
-uncertainty_range = "merged"; %[control:dropdown:a904]{"position":[21,29]}
+uncertainty_range = "fr"; %[control:dropdown:a904]{"position":[21,25]}
 
 profile_id = max(1,min(round(profile_id),n_profiles));
-z_km_vec = out.z_vec(:).*1e-3;
+z_km = out.z(:).*1e-3;
 
 switch uncertainty_range
     case "nr"
@@ -118,43 +121,36 @@ pc_off_fr = out.pc_off_fr(:,profile_id);
 pc_on_nr =  out.pc_on_nr(:,profile_id);
 pc_off_nr = out.pc_off_nr(:,profile_id);
 
-% TODO: is it necessary to use the magnitude. need to understand negative values
-u_profiles = abs([u_plt.uNO3_DET(:,profile_id) u_plt.uNO3_SAT(:,profile_id) u_plt.uNO3_BKG(:,profile_id) u_plt.O3(:,profile_id) u_plt.RAYLEIGH(:,profile_id) u_total_plt]);
-u_profiles(u_profiles <= 0) = NaN;
+u_profiles = [u_plt.uNO3_DET(:,profile_id) u_plt.uNO3_SAT(:,profile_id) u_plt.uNO3_BKG(:,profile_id) u_plt.O3(:,profile_id) u_plt.RAYLEIGH(:,profile_id) u_total_plt];
+% u_profiles(u_profiles <= 0) = NaN;
 
 u_relative = u_profiles ./ abs(N_plt) .* 100;
 u_relative(N_plt <= 0,:) = NaN;
 u_mixing = u_profiles ./ out.Na(:,profile_id) .* 1e9;
 
-figure;
-set(gcf,"Position",[100 100 2000 1000]);
-
-subplot(1,2,1)
-h = semilogx(u_relative,z_km_vec,"LineWidth",1.2);
-h(6).LineStyle = "--";
-xlim([1e-2 2e3]);
+% figure("Position",[0 0 1500 1000]);
+% semilogx(u_total_plt, z_km, "LineWidth", 1.2);
+% % xlim([1e-2 2e3]);
+% ylim([0 10]);
+% xlabel("Ozone Number Density Uncertainty (m^-3)");
+% ylabel("Altitude (km)");
+% grid on;
+figure("Position",[0 0 1500 1000]);
+semilogx(u_profiles, z_km, "LineWidth", 1.2);
+% xlim([1e-2 2e3]);
 ylim([0 10]);
-xlabel("Ozone Number Density Uncertainty (%)");
+xlabel("Ozone Number Density Uncertainty (m^-3)");
 ylabel("Altitude (km)");
-legend("Detection","Saturation","Background","Ozone cross section","Rayleigh extinction","PC subtotal","Location","westoutside","FontSize",10);
+legend("Detection","Saturation","Background","Ozone cross section","Rayleigh extinction","PC subtotal","FontSize",10);
 grid on;
-
-subplot(1,2,2)
-h = semilogx(u_mixing,z_km_vec,"LineWidth",1.2);
-h(6).LineStyle = "--";
-xlim([1e-2 1e3]);
-ylim([0 10]);
-xlabel("Ozone Mixing Ratio Uncertainty (ppb)");
-ylabel("Altitude (km)");
-legend("Detection","Saturation","Background","Ozone cross section","Rayleigh extinction","PC subtotal","Location","eastoutside","FontSize",10);
-grid on;
-
-sgtitle(sprintf("PC %s Uncertainty | Profile %d | %s",upper(uncertainty_range),profile_id,string(out.times_avg(profile_id))));
 
 %[appendix]{"version":"1.0"}
 %---
 %[metadata:view]
 %   data: {"layout":"inline","rightPanelPercent":18.6}
+%---
+%[control:filebrowser:50d9]
+%   data: {"browserType":"Folder","defaultValue":"\"\"","label":"","run":"Nothing"}
 %---
 %[control:checkbox:9a06]
 %   data: {"defaultValue":false,"label":"overwrite","run":"Nothing"}
@@ -172,7 +168,7 @@ sgtitle(sprintf("PC %s Uncertainty | Profile %d | %s",upper(uncertainty_range),p
 %   data: {"defaultValue":"\"an\"","itemLabels":["Analog","Photon Counting","AN-PC Merge"],"items":["\"an\"","\"pc\"","\"mg\""],"label":"plt","run":"Section"}
 %---
 %[control:slider:a903]
-%   data: {"defaultValue":1,"label":"Profile ID","max":8,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
+%   data: {"defaultValue":1,"label":"Profile ID","max":26,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
 %---
 %[control:dropdown:a904]
 %   data: {"defaultValue":"\"merged\"","itemLabels":["NR","FR","FR-NR Merged"],"items":["\"nr\"","\"fr\"","\"merged\""],"label":"PC range","run":"Section"}
