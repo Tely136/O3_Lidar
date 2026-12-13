@@ -1,4 +1,4 @@
-function u = uNO3_P_X_NC(Pon,Poff,u_on,u_off,dsigma,dz,cp,verticalCorrelation)
+function u = uNO3_P_X_NC(Pon, Poff, u_on, u_off, dsigma, dz, cp, vertical_correlation)
     % Eq. 32 ('none') or Eqs. 36/43 ('full'); independent ON/OFF channels.
 
     u = NaN(size(Pon));
@@ -23,16 +23,16 @@ function u = uNO3_P_X_NC(Pon,Poff,u_on,u_off,dsigma,dz,cp,verticalCorrelation)
                 continue;
             end
 
-            relative_uncertainty = hypot(uncertainty_on ./ on,uncertainty_off ./ off);
+            relative_uncertainty = (uncertainty_on ./ on).^2 + (uncertainty_off ./ off).^2;
 
-            if strcmp(verticalCorrelation,'independent')
-                filtered_uncertainty = sqrt(sum(coefficients.^2 .* relative_uncertainty.^2));
+            if strcmp(vertical_correlation,'independent')
+                filtered_uncertainty = sqrt(sum(coefficients.^2 .* relative_uncertainty));
 
-            elseif strcmp(verticalCorrelation, 'full')
-                filtered_uncertainty = sum(coefficients .* relative_uncertainty);
+            elseif strcmp(vertical_correlation, 'full')
+                filtered_uncertainty = sum(coefficients .* sqrt(relative_uncertainty));
 
             else
-                error("invalid channel correlation")
+                error("invalid vertical correlation")
                 
             end
 

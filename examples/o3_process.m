@@ -68,7 +68,6 @@ for i = 1:size(folders, 1)
         end
     end
 end
-% restore the filter gen function from git and produce wider filters to match the glass vertical resolution 
 %%
 plt = "mg"; %[control:dropdown:11a3]{"position":[7,11]}
 switch plt
@@ -96,7 +95,7 @@ ND_plot(times_avg,z_km,q_merge_plt,[0 120],[0 10],"Time (UTC)","Altitude (km)", 
 %%\ Uncertainty profiles
 n_profiles = length(out.times_avg);
 profile_id = 1; %[control:slider:a903]{"position":[14,15]}
-uncertainty_range = "fr"; %[control:dropdown:a904]{"position":[21,25]}
+uncertainty_range = "merged"; %[control:dropdown:a904]{"position":[21,29]}
 
 profile_id = max(1,min(round(profile_id),n_profiles));
 z_km = out.z(:).*1e-3;
@@ -143,6 +142,16 @@ xlabel("Ozone Number Density Uncertainty (m^-3)");
 ylabel("Altitude (km)");
 legend("Detection","Saturation","Background","Ozone cross section","Rayleigh extinction","PC subtotal","FontSize",10);
 grid on;
+%%
+figure;
+semilogx(out.pc_uncertainty_nr.uNO3_DET(:,profile_id), z_km, 'DisplayName','nr')
+hold on;
+plot(out.pc_uncertainty_fr.uNO3_DET(:,profile_id), z_km, 'DisplayName','fr')
+hold off;
+grid on
+legend
+xlim([1e16 1e18])
+ylim([0 6])
 
 %[appendix]{"version":"1.0"}
 %---

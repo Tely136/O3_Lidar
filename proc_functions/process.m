@@ -12,8 +12,10 @@ function out = process(input_path,output_path)
     fd = 270;                           % inverse dead time (MHz)
     tau_d = 1 / (fd * 1e6);             % dead-time in seconds
 
-    start_merge = 1.5;
-    end_merge = 2;
+    % start_merge = 1.5;
+    % end_merge = 2;
+    start_merge = 0.5;
+    end_merge = 0.8;
 
     min_toggle = .1;
     max_toggle = 60;
@@ -21,8 +23,8 @@ function out = process(input_path,output_path)
     % Relative standard uncertainties
     u_sigma_o3_rel = 0.02;
     u_sigma_m_rel = 0.02;
-    uTau_rel = 0.05;                    % provisional standard uncertainty until calibrated
 
+    uTau_rel = 0.01;
     uTau = uTau_rel * tau_d;
 
     % Channel IDs
@@ -49,7 +51,7 @@ function out = process(input_path,output_path)
     n_prof_avg = floor(n_prof / n_avg);
 
     % Alt
-    z = (1:n_bins)' .* dz;
+    z = 90 + (1:n_bins)' .* dz;
     z_km = z.*1e-3;
 
     z_grid = repmat(z,1,n_prof_avg);
@@ -108,7 +110,7 @@ function out = process(input_path,output_path)
     % [range_off_nr,pc_fit_off_nr] = linear_pc_range(an_off_nr,pc_off_nr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference);
 
     [~,start_merge_id] = min(abs(z_km-start_merge));
-    [~,end_merge_id] = min(abs(z_km-end_merge));
+    [~,end_merge_id]   = min(abs(z_km-end_merge));
 
     %% O3 Processing
     % On and off wavelengths
@@ -116,17 +118,17 @@ function out = process(input_path,output_path)
     lam_off = 299.1 * 1e-9; % m
 
     % FR and NR filter widths
-    fr_fl_M1 = 11; fr_fl_M2 = 351;
+    fr_fl_M1 = 11; fr_fl_M2 = 551;
     % fr_fl_M1 = 75; fr_fl_M2 = 75; % constant 
     fr_fl_h1 = 1.2; fr_fl_h2 = 10;
     
-    nr_fl_M1 = 11; nr_fl_M2 = 121; 
+    nr_fl_M1 = 11; nr_fl_M2 = 79; 
     % nr_fl_M1 = 45; nr_fl_M2 = 45; % constant
-    nr_fl_h1 = .2;  nr_fl_h2 = 1.2;
+    nr_fl_h1 = .2;  nr_fl_h2 = .9;
 
     % FR and NR filters
-    C_fr = filter_gen(fr_fl_M1,fr_fl_M2,fr_fl_h1,fr_fl_h2,z_km);
-    C_nr = filter_gen(nr_fl_M1,nr_fl_M2,nr_fl_h1,nr_fl_h2,z_km);
+    C_fr = filter_gen(fr_fl_M1, fr_fl_M2, fr_fl_h1, fr_fl_h2, z_km);
+    C_nr = filter_gen(nr_fl_M1, nr_fl_M2, nr_fl_h1, nr_fl_h2, z_km);
 
     % Air number density and temperature
     Na = airNumberDensity(z_grid);
@@ -190,7 +192,7 @@ function out = process(input_path,output_path)
     uncertainty_options.dz                  = dz;               % bin spacing
     uncertainty_options.L                   = n_shots_total;    % number of total laser shots per profile
     uncertainty_options.uTau                = uTau;             % dead-time uncertainty
-    uncertainty_options.dsigma              = dsigma_o3;        % differential ozone cross-section
+    uncertainty_options.dsigma_o3           = dsigma_o3;        % differential ozone cross-section
     uncertainty_options.channel_correlation = 'independent';    % correlation between on-off channels ('independent' or 'full')
     uncertainty_options.sigma_o3_on         = sigma_o3_on_t;    % ozone cross absorption section at lam_on
     uncertainty_options.sigma_o3_off        = sigma_o3_off_t;   % ozone absorption cross section at lam_off
@@ -201,14 +203,14 @@ function out = process(input_path,output_path)
 
     % Calculate uncertainty in ozone number density for FR
     uncertainty_options.C = C_fr;
-    [uNO3_fr,pc_uncertainty_fr] = uNO3(pc_R_sum,pc_P_bg,N_o3_fr_pc,Na,pc_uB,pc_rb,on_fr_id,off_fr_id,uncertainty_options);
+    [uNO3_fr,pc_uncertainty_fr] = uNO3(pc_R_sum, pc_P_bg, N_o3_fr_pc, Na, pc_uB, pc_rb, on_fr_id, off_fr_id, uncertainty_options);
 
     % Calculate uncertainty in ozone number density for NR 
     uncertainty_options.C = C_nr;
-    [uNO3_nr,pc_uncertainty_nr] = uNO3(pc_R_sum,pc_P_bg,N_o3_nr_pc,Na,pc_uB,pc_rb,on_nr_id,off_nr_id,uncertainty_options);
+    [uNO3_nr,pc_uncertainty_nr] = uNO3(pc_R_sum, pc_P_bg, N_o3_nr_pc, Na, pc_uB, pc_rb, on_nr_id, off_nr_id, uncertainty_options);
 
     % Merge FR and NR uncertainty through weighted average
-    [uNO3_pc_merged,pc_uncertainty_merged] = merge_pc_uncertainty(pc_uncertainty_nr,pc_uncertainty_fr,w_o3_pc);
+    [uNO3_pc_merged,pc_uncertainty_merged] = merge_pc_uncertainty(pc_uncertainty_nr, pc_uncertainty_fr, w_o3_pc);
 
     % Convert uncertainty in ozone number density to ozone mixing ratio
     uqO3_fr        = uNO3_fr ./ Na .* 1e9;

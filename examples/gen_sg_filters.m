@@ -3,7 +3,7 @@ clearvars; clc;
 % generate Savitsky Golay filter coefficients for frame lengths of odd numbers from 1 to
 % 300 or so and save in .mat file
 
-max = 401;
+max = 801;
 Ns = (max-1)/2;
 
 sg_smooth = cell(Ns,1);
@@ -18,7 +18,7 @@ for i = 1:Ns
 end
 
 
-save('sg_filters.mat', 'sg_smooth', 'sg_diff');
+save('./aux_input_data/sg_filters.mat', 'sg_smooth', 'sg_diff');
 
 %[appendix]{"version":"1.0"}
 %---
