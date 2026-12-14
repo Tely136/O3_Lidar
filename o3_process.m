@@ -1,7 +1,7 @@
 clc; clearvars;
 
 root_dir = "C:\Users\tely1\PhD";
-data_path = "C:\Users\tely1\PhD\data"; %[control:filebrowser:2f0d]{"position":[13,38]}
+data_path = "C:\Users\tely1\PhD\data"; %[control:filebrowser:2a7f]{"position":[13,38]}
 
 addpath(genpath(fullfile(root_dir, "O3_Lidar\")));
 
@@ -11,14 +11,15 @@ addpath(genpath(fullfile(root_dir, "O3_Lidar\")));
 % Signal Analysis and Modeling Functions
 addpath(genpath(fullfile(root_dir, "signal_analysis\")));
 %%
-start_day       = datetime(datetime("2026-08-26", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:8a9f]{"position":[28,79]}
-end_day         = datetime(datetime("2026-08-26", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:4f06]{"position":[28,79]}
+start_day       = datetime(datetime("2024-10-01", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:8a9f]{"position":[28,79]}
+end_day         = datetime(datetime("2024-10-31", "InputFormat", "uuuu-MM-dd"), "InputFormat", "uuuu-MM-dd"); %[control:datePicker:4f06]{"position":[28,79]}
 
-signal_path       = fullfile(data_path, "/te_dial/signals/");
-result_path       = fullfile(root_dir, "O3_Lidar/test_result/");
-log_path          = result_path;
+signal_path       = fullfile(data_path, "te_dial/signals/");
+result_path     = fullfile(root_dir, "O3_Lidar/test_result/");
+log_path        = result_path;
 
 log_file        = fullfile(log_path, "o3_process.log");
+aerosol         = struct('start_km',1.2,'reference_km',6,'reference_beta',1.67e-7);
 
 cloud_settings = struct('range_km',[0.5 10],'frame_length',11,'positive_threshold',0.01,'negative_threshold',0.01);
 
@@ -54,7 +55,7 @@ for i = 1:size(folders, 1)
         output_filename = sprintf("o3_processed_%04d%02d%02d.mat", year(folderDate), month(folderDate), day(folderDate));
 
         try
-            out = process(fullfile(signal_path, tmp_folder), fullfile(result_path, output_filename), cloud_settings);
+            out = process(fullfile(signal_path, tmp_folder), fullfile(result_path, output_filename), aerosol, cloud_settings);
         catch ME
             warning("Processing failed for %s: %s", tmp_folder, ME.message);
 
@@ -156,7 +157,7 @@ sgtitle(sprintf("PC %s Uncertainty | Profile %d | %s",upper(uncertainty_range),p
 %[metadata:view]
 %   data: {"layout":"inline","rightPanelPercent":18.6}
 %---
-%[control:filebrowser:2f0d]
+%[control:filebrowser:2a7f]
 %   data: {"browserType":"Folder","defaultValue":"\"\"","label":"","run":"Nothing"}
 %---
 %[control:datePicker:8a9f]
@@ -169,7 +170,7 @@ sgtitle(sprintf("PC %s Uncertainty | Profile %d | %s",upper(uncertainty_range),p
 %   data: {"defaultValue":"\"an\"","itemLabels":["an","pc","mg"],"items":["\"an\"","\"pc\"","\"mg\""],"label":"plt","run":"Section"}
 %---
 %[control:slider:a903]
-%   data: {"defaultValue":1,"label":"Profile ID","max":15,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
+%   data: {"defaultValue":1,"label":"Profile ID","max":8,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
 %---
 %[control:dropdown:a904]
 %   data: {"defaultValue":"\"merged\"","itemLabels":["NR","FR","Merged"],"items":["\"nr\"","\"fr\"","\"merged\""],"label":"PC range","run":"Section"}
