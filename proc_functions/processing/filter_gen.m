@@ -5,7 +5,7 @@ function C = filter_gen(M1,M2,h1,h2,hkm)
     
     % TODO: don't load filters here, make altitude dependent filter list
     % previously and input to processsing function
-    sg = load('sg_filters.mat');
+    sg = load(fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'aux_input_data', 'sg_filters.mat'));
     sg_diff = sg.sg_diff;
 
     C = cell(1,length(fl));

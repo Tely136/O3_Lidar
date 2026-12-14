@@ -1,6 +1,9 @@
 sample_result
 *.asv
-aux_input_data/sg_filters.mat
+
+comparison/output/**
 /comparison
+
+aux_input_data/sg_filters.mat
 /diagnostics
 /test_result
