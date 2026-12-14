@@ -21,6 +21,8 @@ log_path        = result_path;
 log_file        = fullfile(log_path, "o3_process.log");
 aerosol         = struct('start_km',1.2,'reference_km',6,'reference_beta',1.67e-7);
 
+cloud_settings = struct('range_km',[0.5 10],'frame_length',11,'positive_threshold',0.01,'negative_threshold',0.01);
+
 if ~exist(result_path, "dir")
     mkdir(result_path)
 end
@@ -53,7 +55,7 @@ for i = 1:size(folders, 1)
         output_filename = sprintf("o3_processed_%04d%02d%02d.mat", year(folderDate), month(folderDate), day(folderDate));
 
         try
-            out = process(fullfile(signal_path, tmp_folder), fullfile(result_path, output_filename), aerosol);
+            out = process(fullfile(signal_path, tmp_folder), fullfile(result_path, output_filename), aerosol, cloud_settings);
         catch ME
             warning("Processing failed for %s: %s", tmp_folder, ME.message);
 
@@ -66,7 +68,7 @@ for i = 1:size(folders, 1)
     end
 end
 %%
-plt = "pc"; %[control:dropdown:11a3]{"position":[7,11]}
+plt = "mg"; %[control:dropdown:11a3]{"position":[7,11]}
 switch plt
     case "an"
         q_nr_plt    = out.q_o3_an_nr;
@@ -168,7 +170,7 @@ sgtitle(sprintf("PC %s Uncertainty | Profile %d | %s",upper(uncertainty_range),p
 %   data: {"defaultValue":"\"an\"","itemLabels":["an","pc","mg"],"items":["\"an\"","\"pc\"","\"mg\""],"label":"plt","run":"Section"}
 %---
 %[control:slider:a903]
-%   data: {"defaultValue":1,"label":"Profile ID","max":8,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
+%   data: {"defaultValue":1,"label":"Profile ID","max":15,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
 %---
 %[control:dropdown:a904]
 %   data: {"defaultValue":"\"merged\"","itemLabels":["NR","FR","Merged"],"items":["\"nr\"","\"fr\"","\"merged\""],"label":"PC range","run":"Section"}

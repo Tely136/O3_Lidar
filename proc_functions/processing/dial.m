@@ -1,4 +1,4 @@
-function N = dial(Mon,Moff,C,dz,dsigma)
+function N = dial(Mon,Moff,C,dz,dsigma,cloud_mask)
 
 % data that comes in is already background corrected, gate corrected, an-pc
 % merged if applicable, and time-averaged
@@ -6,6 +6,9 @@ function N = dial(Mon,Moff,C,dz,dsigma)
 % focus on returning signal terms and correction terms
 
     r = log(Moff./Mon);
+    if nargin == 6
+        r(cloud_mask) = NaN;
+    end
 
     [n_row,n_col] = size(r); % height by time
     drdz = NaN(size(r));

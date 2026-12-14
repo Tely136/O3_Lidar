@@ -1,4 +1,8 @@
-function [range,fit] = linear_pc_range(an,pc,window_length,search_range,step,min_r2,max_residual,reference_rates,max_slope_difference)
+function [range,fit] = linear_pc_range(an,pc,window_length,search_range,step,min_r2,max_residual,reference_rates,max_slope_difference,cloud_mask)
+    if nargin == 10
+        pc(cloud_mask) = NaN;
+    end
+
     n_prof = size(an,2);
     starts = search_range(1):step:search_range(2)-window_length+1;
     n_run = length(starts);

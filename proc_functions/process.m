@@ -1,6 +1,13 @@
-function out = process(input_path,output_path,aerosol)
+function out = process(input_path,output_path,aerosol,cloud_settings)
     if nargin < 3
         aerosol = [];
+    end
+    if nargin < 4
+        cloud_settings = [];
+        if isstruct(aerosol) && isfield(aerosol,'range_km') && ~isfield(aerosol,'start_km')
+            cloud_settings = aerosol;
+            aerosol = [];
+        end
     end
 
     % Resolve dependencies from this file, independent of MATLAB's cwd.
@@ -107,23 +114,32 @@ function out = process(input_path,output_path,aerosol)
     pc_on_nr_bg = pc_p_bg_avg(:,:,on_nr_id);
     pc_off_nr_bg = pc_p_bg_avg(:,:,off_nr_id);
     
+    [~,start_merge_id] = min(abs(z_km-start_merge));
+    [~,end_merge_id] = min(abs(z_km-end_merge));
+
+    cloud_mask = false(size(an_off_fr));
+    if ~isempty(cloud_settings)
+        cloud = cloud_screening(an_off_nr,an_off_fr,z(:),[start_merge_id end_merge_id],cloud_settings);
+        cloud_mask = cloud.mask;
+    end
+
     % Merge analog and photon counting signals for far range channels
-    [mg_on_fr,coeff_on_fr,r2_on_fr]    = an_pc_merge(an_on_fr, pc_on_fr, window_length_fr, min_toggle, max_toggle);
-    [mg_off_fr,coeff_off_fr,r2_off_fr] = an_pc_merge(an_off_fr, pc_off_fr, window_length_fr, min_toggle, max_toggle);
+    [mg_on_fr,coeff_on_fr,r2_on_fr]    = an_pc_merge(an_on_fr, pc_on_fr, window_length_fr, min_toggle, max_toggle,cloud_mask);
+    [mg_off_fr,coeff_off_fr,r2_off_fr] = an_pc_merge(an_off_fr, pc_off_fr, window_length_fr, min_toggle, max_toggle,cloud_mask);
 
     % Merge analog and photon counting signals for near range channels
-    [mg_on_nr,coeff_on_nr,r2_on_nr]    = an_pc_merge(an_on_nr, pc_on_nr, window_length_nr, min_toggle, max_toggle);
-    [mg_off_nr,coeff_off_nr,r2_off_nr] = an_pc_merge(an_off_nr, pc_off_nr, window_length_nr, min_toggle, max_toggle);
+    [mg_on_nr,coeff_on_nr,r2_on_nr]    = an_pc_merge(an_on_nr, pc_on_nr, window_length_nr, min_toggle, max_toggle,cloud_mask);
+    [mg_off_nr,coeff_off_nr,r2_off_nr] = an_pc_merge(an_off_nr, pc_off_nr, window_length_nr, min_toggle, max_toggle,cloud_mask);
 
     % Find continuous analog-PC agreement intervals.
     [~,pc_search_start] = min(abs(z_km-pc_search_km(1)));
     [~,pc_search_end] = min(abs(z_km-pc_search_km(2)));
     pc_search_range = [pc_search_start pc_search_end];
 
-    [range_on_fr,pc_fit_on_fr] = linear_pc_range(an_on_fr,pc_on_fr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference);
-    [range_off_fr,pc_fit_off_fr] = linear_pc_range(an_off_fr,pc_off_fr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference);
-    [range_on_nr,pc_fit_on_nr] = linear_pc_range(an_on_nr,pc_on_nr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference);
-    [range_off_nr,pc_fit_off_nr] = linear_pc_range(an_off_nr,pc_off_nr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference);
+    [range_on_fr,pc_fit_on_fr] = linear_pc_range(an_on_fr,pc_on_fr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference,cloud_mask);
+    [range_off_fr,pc_fit_off_fr] = linear_pc_range(an_off_fr,pc_off_fr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference,cloud_mask);
+    [range_on_nr,pc_fit_on_nr] = linear_pc_range(an_on_nr,pc_on_nr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference,cloud_mask);
+    [range_off_nr,pc_fit_off_nr] = linear_pc_range(an_off_nr,pc_off_nr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference,cloud_mask);
 
     start_pc_merge_anpc = max([range_on_fr(1,:);range_off_fr(1,:);range_on_nr(1,:);range_off_nr(1,:)],[],1,'includemissing');
     end_pc_merge_anpc = min([range_on_fr(2,:);range_off_fr(2,:);range_on_nr(2,:);range_off_nr(2,:)],[],1,'includemissing');
@@ -132,8 +148,8 @@ function out = process(input_path,output_path,aerosol)
     end_pc_merge_anpc(no_overlap) = NaN;
 
     % Find ON and OFF linear ranges independently, then intersect them.
-    [range_fr_nr_on,fit_fr_nr_on] = linear_fr_nr_range(pc_on_nr,pc_on_fr,pc_window_length,pc_search_range,pc_window_step,fr_nr_min_r2,fr_nr_max_residual);
-    [range_fr_nr_off,fit_fr_nr_off] = linear_fr_nr_range(pc_off_nr,pc_off_fr,pc_window_length,pc_search_range,pc_window_step,fr_nr_min_r2,fr_nr_max_residual);
+    [range_fr_nr_on,fit_fr_nr_on] = linear_fr_nr_range(pc_on_nr,pc_on_fr,pc_window_length,pc_search_range,pc_window_step,fr_nr_min_r2,fr_nr_max_residual,cloud_mask);
+    [range_fr_nr_off,fit_fr_nr_off] = linear_fr_nr_range(pc_off_nr,pc_off_fr,pc_window_length,pc_search_range,pc_window_step,fr_nr_min_r2,fr_nr_max_residual,cloud_mask);
 
     start_pc_merge_linear = max([range_fr_nr_on(1,:);range_fr_nr_off(1,:)],[],1,'includemissing');
     end_pc_merge_linear = min([range_fr_nr_on(2,:);range_fr_nr_off(2,:)],[],1,'includemissing');
@@ -143,9 +159,6 @@ function out = process(input_path,output_path,aerosol)
 
     start_pc_merge = start_pc_merge_linear;
     end_pc_merge = end_pc_merge_linear;
-
-    [~,start_merge_id] = min(abs(z_km-start_merge));
-    [~,end_merge_id] = min(abs(z_km-end_merge));
 
     %% O3 Processing
     % On and off wavelengths
@@ -193,16 +206,16 @@ function out = process(input_path,output_path,aerosol)
     N_o3_dm = rayleigh_correction(Na,dsigma_m,dsigma_o3);
 
     % Ozone number density calculated from analog signal
-    N_o3_fr_an = dial(an_on_fr,an_off_fr,C_fr,dz,dsigma_o3) - N_o3_dm;
-    N_o3_nr_an = dial(an_on_nr,an_off_nr,C_nr,dz,dsigma_o3) - N_o3_dm;
+    N_o3_fr_an = dial(an_on_fr,an_off_fr,C_fr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
+    N_o3_nr_an = dial(an_on_nr,an_off_nr,C_nr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
 
     % Ozone number density calculated from photon counting signal
-    N_o3_fr_pc = dial(pc_on_fr,pc_off_fr,C_fr,dz,dsigma_o3) - N_o3_dm;
-    N_o3_nr_pc = dial(pc_on_nr,pc_off_nr,C_nr,dz,dsigma_o3) - N_o3_dm;
+    N_o3_fr_pc = dial(pc_on_fr,pc_off_fr,C_fr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
+    N_o3_nr_pc = dial(pc_on_nr,pc_off_nr,C_nr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
 
     % Ozone number density calculated from analog photon counting merged signal
-    N_o3_fr_mg = dial(mg_on_fr,mg_off_fr,C_fr,dz,dsigma_o3) - N_o3_dm;
-    N_o3_nr_mg = dial(mg_on_nr,mg_off_nr,C_nr,dz,dsigma_o3) - N_o3_dm;
+    N_o3_fr_mg = dial(mg_on_fr,mg_off_fr,C_fr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
+    N_o3_nr_mg = dial(mg_on_nr,mg_off_nr,C_nr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
 
     if ~isempty(aerosol)
         [D_fr,D_nr,beta_a] = aerosol_correction(pc_off_fr,N_o3_fr_pc,z(:),C_fr,C_nr,...
@@ -264,6 +277,9 @@ function out = process(input_path,output_path,aerosol)
 
     %% Output
     out = struct();
+    if ~isempty(cloud_settings)
+        out.cloud = cloud;
+    end
 
     % Raw analog signals
     out.an_R_on_fr  = an_R(:,:,on_fr_id);
