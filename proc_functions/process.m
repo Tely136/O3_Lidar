@@ -1,4 +1,6 @@
-function out = process(input_path,output_path)
+function out = process(input_path,output_path,aerosol,cloud_settings)
+
+    % Resolve dependencies from this file, independent of MATLAB's cwd.
     repo_dir = fileparts(fileparts(mfilename('fullpath')));
     model_dir = fullfile(fileparts(repo_dir),'signal_analysis');
     addpath(genpath(fullfile(repo_dir,'proc_functions')));
@@ -95,13 +97,22 @@ function out = process(input_path,output_path)
     pc_on_nr_bg  = pc_p_bg_avg(:,:,on_nr_id);
     pc_off_nr_bg = pc_p_bg_avg(:,:,off_nr_id);
     
+    [~,start_merge_id] = min(abs(z_km-start_merge));
+    [~,end_merge_id] = min(abs(z_km-end_merge));
+
+    cloud_mask = false(size(an_off_fr));
+    if ~isempty(cloud_settings)
+        cloud = cloud_screening(an_off_nr,an_off_fr,z(:),[start_merge_id end_merge_id],cloud_settings);
+        cloud_mask = cloud.mask;
+    end
+
     % Merge analog and photon counting signals for far range channels
-    [mg_on_fr,coeff_on_fr,r2_on_fr]    = an_pc_merge(an_on_fr, pc_on_fr, window_length_fr, min_toggle, max_toggle);
-    [mg_off_fr,coeff_off_fr,r2_off_fr] = an_pc_merge(an_off_fr, pc_off_fr, window_length_fr, min_toggle, max_toggle);
+    [mg_on_fr,coeff_on_fr,r2_on_fr]    = an_pc_merge(an_on_fr, pc_on_fr, window_length_fr, min_toggle, max_toggle,cloud_mask);
+    [mg_off_fr,coeff_off_fr,r2_off_fr] = an_pc_merge(an_off_fr, pc_off_fr, window_length_fr, min_toggle, max_toggle,cloud_mask);
 
     % Merge analog and photon counting signals for near range channels
-    [mg_on_nr,coeff_on_nr,r2_on_nr]    = an_pc_merge(an_on_nr, pc_on_nr, window_length_nr, min_toggle, max_toggle);
-    [mg_off_nr,coeff_off_nr,r2_off_nr] = an_pc_merge(an_off_nr, pc_off_nr, window_length_nr, min_toggle, max_toggle);
+    [mg_on_nr,coeff_on_nr,r2_on_nr]    = an_pc_merge(an_on_nr, pc_on_nr, window_length_nr, min_toggle, max_toggle,cloud_mask);
+    [mg_off_nr,coeff_off_nr,r2_off_nr] = an_pc_merge(an_off_nr, pc_off_nr, window_length_nr, min_toggle, max_toggle,cloud_mask);
 
     % TODO: Automatically find best FR-NR merge for PC processed ozone
     % [range_on_fr,pc_fit_on_fr] = linear_pc_range(an_on_fr,pc_on_fr,pc_window_length,pc_search_range,pc_window_step,pc_min_r2,pc_max_residual,[min_toggle max_toggle],pc_max_slope_difference);
@@ -158,16 +169,29 @@ function out = process(input_path,output_path)
     N_o3_dm = rayleigh_correction(Na,dsigma_m,dsigma_o3);
 
     % Ozone number density calculated from analog signal
-    N_o3_fr_an = dial(an_on_fr,an_off_fr,C_fr,dz,dsigma_o3) - N_o3_dm;
-    N_o3_nr_an = dial(an_on_nr,an_off_nr,C_nr,dz,dsigma_o3) - N_o3_dm;
+    N_o3_fr_an = dial(an_on_fr,an_off_fr,C_fr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
+    N_o3_nr_an = dial(an_on_nr,an_off_nr,C_nr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
 
     % Ozone number density calculated from photon counting signal
-    N_o3_fr_pc = dial(pc_on_fr,pc_off_fr,C_fr,dz,dsigma_o3) - N_o3_dm;
-    N_o3_nr_pc = dial(pc_on_nr,pc_off_nr,C_nr,dz,dsigma_o3) - N_o3_dm;
+    N_o3_fr_pc = dial(pc_on_fr,pc_off_fr,C_fr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
+    N_o3_nr_pc = dial(pc_on_nr,pc_off_nr,C_nr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
 
     % Ozone number density calculated from analog photon counting merged signal
-    N_o3_fr_mg = dial(mg_on_fr,mg_off_fr,C_fr,dz,dsigma_o3) - N_o3_dm;
-    N_o3_nr_mg = dial(mg_on_nr,mg_off_nr,C_nr,dz,dsigma_o3) - N_o3_dm;
+    N_o3_fr_mg = dial(mg_on_fr,mg_off_fr,C_fr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
+    N_o3_nr_mg = dial(mg_on_nr,mg_off_nr,C_nr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
+
+    if ~isempty(aerosol)
+        [D_fr,D_nr,beta_a] = aerosol_correction(pc_off_fr,N_o3_fr_pc,z(:),C_fr,C_nr,Na.*sigma_m_off,sigma_o3_off_t,dsigma_o3,lam_on,lam_off,aerosol);
+
+        fr = isfinite(D_fr);
+        nr = isfinite(D_nr);
+        N_o3_fr_an(fr) = N_o3_fr_an(fr) + D_fr(fr);
+        N_o3_fr_pc(fr) = N_o3_fr_pc(fr) + D_fr(fr);
+        N_o3_fr_mg(fr) = N_o3_fr_mg(fr) + D_fr(fr);
+        N_o3_nr_an(nr) = N_o3_nr_an(nr) + D_nr(nr);
+        N_o3_nr_pc(nr) = N_o3_nr_pc(nr) + D_nr(nr);
+        N_o3_nr_mg(nr) = N_o3_nr_mg(nr) + D_nr(nr);
+    end
 
     % Merge near range and far range for analog calculated profile, photon counting calculated profile, and analog-pc calculated profile
     [N_o3_an_merged,w_o3_an] = merge_profiles(N_o3_nr_an,N_o3_fr_an,start_merge_id,end_merge_id);
@@ -219,6 +243,9 @@ function out = process(input_path,output_path)
 
     %% Output
     out = struct();
+    if ~isempty(cloud_settings)
+        out.cloud = cloud;
+    end
 
     % Raw analog signals
     out.an_R_on_fr  = an_R(:,:,on_fr_id);
@@ -295,6 +322,11 @@ function out = process(input_path,output_path)
 
     % Rayleigh extinction correction
     out.N_o3_dm = N_o3_dm;
+
+    if ~isempty(aerosol)
+        out.aerosol = struct('settings',aerosol,'beta_off',beta_a,...
+            'delta_N_o3_fr',D_fr,'delta_N_o3_nr',D_nr);
+    end
 
     % AN-PC Merge coefficients
     out.coeff_on_fr  = coeff_on_fr;

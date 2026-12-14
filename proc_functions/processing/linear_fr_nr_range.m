@@ -1,4 +1,8 @@
-function [range,fit] = linear_fr_nr_range(nr,fr,window_length,search_range,step,min_r2,max_residual)
+function [range,fit] = linear_fr_nr_range(nr,fr,window_length,search_range,step,min_r2,max_residual,cloud_mask)
+    if nargin == 8
+        nr(cloud_mask) = NaN;
+    end
+
     n_prof = size(nr,2);
     starts = search_range(1):step:search_range(2)-window_length+1;
     n_run = length(starts);
