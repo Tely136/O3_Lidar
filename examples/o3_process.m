@@ -92,7 +92,7 @@ ND_plot(times_avg,z_km,q_nr_plt,[0 120],[0 5],"Time (UTC)","Altitude (km)", "ppb
 ND_plot(times_avg,z_km,q_fr_plt,[0 120],[0 10],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio FR",12)
 ND_plot(times_avg,z_km,q_merge_plt,[0 120],[0 10],"Time (UTC)","Altitude (km)", "ppb", "Ozone Mixing Ratio FR-NR Merge",12)
 %%
-%%\ Uncertainty profiles
+%[text] Uncertainty profiles
 n_profiles = length(out.times_avg);
 profile_id = 1; %[control:slider:a903]{"position":[14,15]}
 uncertainty_range = "merged"; %[control:dropdown:a904]{"position":[21,29]}
@@ -121,37 +121,18 @@ pc_on_nr =  out.pc_on_nr(:,profile_id);
 pc_off_nr = out.pc_off_nr(:,profile_id);
 
 u_profiles = [u_plt.uNO3_DET(:,profile_id) u_plt.uNO3_SAT(:,profile_id) u_plt.uNO3_BKG(:,profile_id) u_plt.O3(:,profile_id) u_plt.RAYLEIGH(:,profile_id) u_total_plt];
-% u_profiles(u_profiles <= 0) = NaN;
 
 u_relative = u_profiles ./ abs(N_plt) .* 100;
 u_relative(N_plt <= 0,:) = NaN;
 u_mixing = u_profiles ./ out.Na(:,profile_id) .* 1e9;
 
-% figure("Position",[0 0 1500 1000]);
-% semilogx(u_total_plt, z_km, "LineWidth", 1.2);
-% % xlim([1e-2 2e3]);
-% ylim([0 10]);
-% xlabel("Ozone Number Density Uncertainty (m^-3)");
-% ylabel("Altitude (km)");
-% grid on;
 figure("Position",[0 0 1500 1000]);
 semilogx(u_profiles, z_km, "LineWidth", 1.2);
-% xlim([1e-2 2e3]);
 ylim([0 10]);
 xlabel("Ozone Number Density Uncertainty (m^-3)");
 ylabel("Altitude (km)");
 legend("Detection","Saturation","Background","Ozone cross section","Rayleigh extinction","PC subtotal","FontSize",10);
 grid on;
-%%
-figure;
-semilogx(out.pc_uncertainty_nr.uNO3_DET(:,profile_id), z_km, 'DisplayName','nr')
-hold on;
-plot(out.pc_uncertainty_fr.uNO3_DET(:,profile_id), z_km, 'DisplayName','fr')
-hold off;
-grid on
-legend
-xlim([1e16 1e18])
-ylim([0 6])
 
 %[appendix]{"version":"1.0"}
 %---
