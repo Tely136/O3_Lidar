@@ -18,6 +18,9 @@ log_path        = result_path;
 
 log_file        = fullfile(log_path, "o3_process.log");
 
+aerosol         = struct('start_km',1.2,'reference_km',6,'reference_beta',1.67e-7);
+cloud_settings  = struct('range_km',[0.5 10],'frame_length',11,'positive_threshold',0.01,'negative_threshold',0.01);
+
 if ~exist(result_path, "dir")
     mkdir(result_path)
 end
@@ -56,7 +59,7 @@ for i = 1:size(folders, 1)
         fprintf("processing %s\n", tmp_folder);
 
         try
-            out = process(fullfile(data_path, tmp_folder), fullfile(result_path, output_filename));
+            out = process(fullfile(data_path, tmp_folder), fullfile(result_path, output_filename), aerosol, cloud_settings);
         catch ME
             warning("Processing failed for %s: %s", tmp_folder, ME.message);
 
