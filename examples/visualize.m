@@ -17,11 +17,11 @@ date = datetime("2024-10-31", "InputFormat", "uuuu-MM-dd"); %[control:datePicker
 ccny_file_idx  = find(ccny_filedates == date,1);
 glass_file_idx = find(glass_filedates == date,1);
 
-if isempty(ccny_filedates)
+if isempty(ccny_file_idx)
     error("No ccny data found for %s.", string(date));
 end
 
-if isempty(glass_dir)
+if isempty(glass_file_idx)
     error("No glass data found for %s.", string(date));
 end
 
