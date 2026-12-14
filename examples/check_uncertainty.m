@@ -93,7 +93,7 @@ uP_SAT_on  = uP_SAT(P_on,  dz, L, uTau);
 uP_SAT_off = uP_SAT(P_off, dz, L, uTau);
 
 % Uncertainty in ozone number density due to saturation/dead-time correction
-uNO3_SAT = uNO3_P_X_NC(P_on, P_off, uP_SAT_on, uP_SAT_off, dsigma_o3, dz, c_full, 'independent');
+uNO3_SAT = uNO3_P_X_NC_cov(P_on, P_off, uP_SAT_on, uP_SAT_off, dsigma_o3, dz, c_full, 'full');
 %%
 figure;
 semilogy(z_km,uP_DET_on(:,id), 'DisplayName','Detection on')
