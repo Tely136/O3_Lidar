@@ -29,7 +29,7 @@ ccny_data  = load(fullfile(ccny_dir(ccny_file_idx).folder, ccny_dir(ccny_file_id
 glass_data = read_glass(fullfile(glass_dir(glass_file_idx).folder, glass_dir(glass_file_idx).name));
 %%
 %[text] load ccny data
-o3_prof_ccny    = ccny_data.N_o3_mg_merged;
+o3_prof_ccny    = ccny_data.N_o3_pc_merged;
 o3_u_ccny       = ccny_data.uNO3_pc_merged;
 alt_ccny        = ccny_data.z;
 time_ccny       = ccny_data.times_avg;
