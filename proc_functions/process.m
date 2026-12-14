@@ -1,14 +1,4 @@
 function out = process(input_path,output_path,aerosol,cloud_settings)
-    if nargin < 3
-        aerosol = [];
-    end
-    if nargin < 4
-        cloud_settings = [];
-        if isstruct(aerosol) && isfield(aerosol,'range_km') && ~isfield(aerosol,'start_km')
-            cloud_settings = aerosol;
-            aerosol = [];
-        end
-    end
 
     % Resolve dependencies from this file, independent of MATLAB's cwd.
     repo_dir = fileparts(fileparts(mfilename('fullpath')));
@@ -218,8 +208,7 @@ function out = process(input_path,output_path,aerosol,cloud_settings)
     N_o3_nr_mg = dial(mg_on_nr,mg_off_nr,C_nr,dz,dsigma_o3,cloud_mask) - N_o3_dm;
 
     if ~isempty(aerosol)
-        [D_fr,D_nr,beta_a] = aerosol_correction(pc_off_fr,N_o3_fr_pc,z(:),C_fr,C_nr,...
-            Na.*sigma_m_off,sigma_o3_off_t,dsigma_o3,lam_on,lam_off,aerosol);
+        [D_fr,D_nr,beta_a] = aerosol_correction(pc_off_fr,N_o3_fr_pc,z(:),C_fr,C_nr,Na.*sigma_m_off,sigma_o3_off_t,dsigma_o3,lam_on,lam_off,aerosol);
 
         fr = isfinite(D_fr);
         nr = isfinite(D_nr);

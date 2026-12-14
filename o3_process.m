@@ -170,7 +170,7 @@ sgtitle(sprintf("PC %s Uncertainty | Profile %d | %s",upper(uncertainty_range),p
 %   data: {"defaultValue":"\"an\"","itemLabels":["an","pc","mg"],"items":["\"an\"","\"pc\"","\"mg\""],"label":"plt","run":"Section"}
 %---
 %[control:slider:a903]
-%   data: {"defaultValue":1,"label":"Profile ID","max":15,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
+%   data: {"defaultValue":1,"label":"Profile ID","max":8,"maxLinkedVariable":"n_profiles","min":1,"run":"Section","runOn":"ValueChanged","step":1}
 %---
 %[control:dropdown:a904]
 %   data: {"defaultValue":"\"merged\"","itemLabels":["NR","FR","Merged"],"items":["\"nr\"","\"fr\"","\"merged\""],"label":"PC range","run":"Section"}
