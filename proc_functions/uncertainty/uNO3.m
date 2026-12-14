@@ -58,8 +58,16 @@ function [uNO3_total,components] = uNO3(R,P,N,Na,uB,rb,id_on,id_off,options)
     uP_DET_off = uP_DET(P_off, R_off);
 
     % Uncertainty in photon counts due to saturation/dead-time correction
-    uP_SAT_on  = uP_SAT(P_on,  options.dz, L, uTau);
-    uP_SAT_off = uP_SAT(P_off, options.dz, L, uTau);
+    if isscalar(L)
+        L_on = L;
+        L_off = L;
+    else
+        L_on = L(:,:,id_on);
+        L_off = L(:,:,id_off);
+    end
+    uTau = uTau + zeros(1,2);
+    uP_SAT_on  = uP_SAT(P_on,  options.dz, L_on, uTau(1));
+    uP_SAT_off = uP_SAT(P_off, options.dz, L_off, uTau(2));
 
     % Uncertainty in photon counts due to background correction
     uP_BKG_on  = uP_BKG(uB_on(2,:),  uB_on(1,:),  rb_on',  z);
