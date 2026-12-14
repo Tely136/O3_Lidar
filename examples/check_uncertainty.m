@@ -32,7 +32,7 @@ z_km = z .* 1e-3;
 uTau_rel = 0.01;
 uTau = uTau_rel * tau_d;
 
-[n_bin,n_prof] = size(P);
+[n_bin,n_prof,~] = size(P);
 
 P_on  = P(:,:,1);
 P_off = P(:,:,2);
